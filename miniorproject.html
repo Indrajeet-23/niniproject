@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>College Master Attendance & Entry-Exit System</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Arial, sans-serif; }
+    body { margin: 0; background: #f1f5f9; color: #0f172a; }
+    header {
+      background: #0f172a; color: #fff; padding: 16px 24px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+    }
+    .nav-btns button {
+      background: #1e293b; color: #e2e8f0; border: 1px solid #334155;
+      padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 600;
+    }
+    .nav-btns button.active { background: #2563eb; color: #fff; border-color: #2563eb; }
+    .container { max-width: 1050px; margin: 22px auto; padding: 0 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 18px; }
+    .stat-card {
+      background: #fff; padding: 16px; border-radius: 12px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.05); border-left: 4px solid #2563eb;
+    }
+    .stat-card h4 { margin: 0 0 6px; font-size: 13px; color: #64748b; }
+    .stat-card p { margin: 0; font-size: 24px; font-weight: bold; }
+    .card {
+      background: #fff; border-radius: 12px; padding: 20px;
+      margin-bottom: 18px; box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; align-items: center; }
+    input, select {
+      padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; flex: 1; min-width: 160px;
+    }
+    button.action {
+      padding: 10px 16px; border: none; border-radius: 8px; cursor: pointer;
+      font-weight: 600; font-size: 14px;
+    }
+    .btn-blue { background: #2563eb; color: #fff; }
+    .btn-green { background: #16a34a; color: #fff; }
+    .btn-amber { background: #d97706; color: #fff; }
+    .btn-red { background: #dc2626; color: #fff; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #e2e8f0; }
+    th { background: #f8fafc; color: #475569; }
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: bold; }
+    .in { background: #dcfce7; color: #166534; }
+    .out { background: #fee2e2; color: #991b1b; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h2 style="margin:0;">RGPV / College Smart Campus Tracker</h2>
+    <small style="color:#94a3b8;">Live Teacher & Student Entry-Exit + Attendance System</small>
+  </div>
+  <div class="nav-btns">
+    <button id="tab-live" class="active" onclick="showTab('live')">Live Campus Status</button>
+    <button id="tab-teacher" onclick="showTab('teacher')">Teacher Punch</button>
+    <button id="tab-student" onclick="showTab('student')">Student Entry/Exit</button>
+    <button id="tab-admin" onclick="showTab('admin')">Admin (Add College Data)</button>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- TOP LIVE COUNTERS -->
+  <div class="grid">
+    <div class="stat-card">
+      <h4>TOTAL TEACHERS REGISTERED</h4>
+      <p id="statTotalTeachers">0</p>
+    </div>
+    <div class="stat-card" style="border-color:#16a34a;">
+      <h4>TEACHERS IN CAMPUS NOW</h4>
+      <p id="statActiveTeachers">0</p>
+    </div>
+    <div class="stat-card" style="border-color:#7c3aed;">
+      <h4>TOTAL STUDENTS REGISTERED</h4>
+      <p id="statTotalStudents">0</p>
+    </div>
+    <div class="stat-card" style="border-color:#d97706;">
+      <h4>STUDENTS IN CAMPUS NOW</h4>
+      <p id="statActiveStudents">0</p>
+    </div>
+  </div>
+
+  <!-- 1. LIVE CAMPUS STATUS TAB -->
+  <div id="panel-live" class="card">
+    <div class="row" style="justify-content: space-between;">
+      <h3 style="margin:0;">Live Entry / Exit Activity Log (Today)</h3>
+      <button class="action btn-blue" onclick="exportLogsCSV()">Download Full Time Log (CSV)</button>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Role</th>
+          <th>ID / Roll No</th>
+          <th>Name</th>
+          <th>Department</th>
+          <th>Entry Time (In)</th>
+          <th>Exit Time (Out)</th>
+          <th>Current Status</th>
+        </tr>
+      </thead>
+      <tbody id="liveLogBody"></tbody>
+    </table>
+  </div>
+
+  <!-- 2. TEACHER PUNCH-IN / PUNCH-OUT TAB -->
+  <div id="panel-teacher" class="card hidden">
+    <h3>Teacher Attendance (Punch-In / Punch-Out)</h3>
+    <div class="row">
+      <select id="teacherSelect"></select>
+      <button class="action btn-green" onclick="markPunch('Teacher', 'IN')">Punch In (Arrived)</button>
+      <button class="action btn-amber" onclick="markPunch('Teacher', 'OUT')">Punch Out (Leaving)</button>
+    </div>
+    <p id="teacherMsg" style="font-weight:bold; color:#16a34a;"></p>
+  </div>
+
+  <!-- 3. STUDENT ENTRY / EXIT TAB -->
+  <div id="panel-student" class="card hidden">
+    <h3>Student Campus Entry / Exit</h3>
+    <div class="row">
+      <select id="studentSelect"></select>
+      <button class="action btn-green" onclick="markPunch('Student', 'IN')">Student Entry (In)</button>
+      <button class="action btn-amber" onclick="markPunch('Student', 'OUT')">Student Exit (Out)</button>
+    </div>
+    <p id="studentMsg" style="font-weight:bold; color:#16a34a;"></p>
+  </div>
+
+  <!-- 4. ADMIN PANEL: ADD COLLEGE DETAILS -->
+  <div id="panel-admin" class="card hidden">
+    <h3>Add College Faculty & Student Details</h3>
+
+    <h4>+ Add New Teacher</h4>
+    <div class="row">
+      <input type="text" id="tId" placeholder="Teacher ID (e.g. T-103)" />
+      <input type="text" id="tName" placeholder="Teacher Full Name" />
+      <select id="tDept">
+        <option value="CSE">CSE</option>
+        <option value="IT">IT</option>
+        <option value="ECE">ECE</option>
+        <option value="ME">Mechanical</option>
+      </select>
+      <button class="action btn-blue" onclick="addPerson('Teacher')">Add Teacher</button>
+    </div>
+
+    <h4>+ Add New Student</h4>
+    <div class="row">
+      <input type="text" id="sId" placeholder="Roll No (e.g. CS-204)" />
+      <input type="text" id="sName" placeholder="Student Full Name" />
+      <select id="sDept">
+        <option value="CSE">CSE</option>
+        <option value="IT">IT</option>
+        <option value="ECE">ECE</option>
+        <option value="ME">Mechanical</option>
+      </select>
+      <button class="action btn-blue" onclick="addPerson('Student')">Add Student</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // Initial Sample College Data (Stored in Browser LocalStorage)
+  const defaultTeachers = [
+    { id: "T-101", name: "Prof. Rajesh Sharma", dept: "CSE" },
+    { id: "T-102", name: "Prof. Sunita Verma", dept: "IT" }
+  ];
+
+  const defaultStudents = [
+    { id: "CS-201", name: "Aarav Singh", dept: "CSE" },
+    { id: "CS-202", name: "Ananya Gupta", dept: "CSE" },
+    { id: "IT-105", name: "Rohan Das", dept: "IT" }
+  ];
+
+  let teachers = JSON.parse(localStorage.getItem("collegeTeachers")) || defaultTeachers;
+  let students = JSON.parse(localStorage.getItem("collegeStudents")) || defaultStudents;
+  let logs = JSON.parse(localStorage.getItem("campusLogs")) || [];
+
+  function saveAll() {
+    localStorage.setItem("collegeTeachers", JSON.stringify(teachers));
+    localStorage.setItem("collegeStudents", JSON.stringify(students));
+    localStorage.setItem("campusLogs", JSON.stringify(logs));
+    refreshUI();
+  }
+
+  function showTab(tab) {
+    ["live", "teacher", "student", "admin"].forEach(name => {
+      document.getElementById("panel-" + name).classList.toggle("hidden", name !== tab);
+      document.getElementById("tab-" + name).classList.toggle("active", name === tab);
+    });
+  }
+
+  // Add Teacher or Student from Admin Panel
+  function addPerson(role) {
+    const id = document.getElementById(role === "Teacher" ? "tId" : "sId").value.trim().toUpperCase();
+    const name = document.getElementById(role === "Teacher" ? "tName" : "sName").value.trim();
+    const dept = document.getElementById(role === "Teacher" ? "tDept" : "sDept").value;
+
+    if (!id || !name) return alert("Please enter both ID/Roll No and Name!");
+
+    const list = role === "Teacher" ? teachers : students;
+    if (list.some(p => p.id === id)) return alert("This ID already exists!");
+
+    list.push({ id, name, dept });
+    document.getElementById(role === "Teacher" ? "tId" : "sId").value = "";
+    document.getElementById(role === "Teacher" ? "tName" : "sName").value = "";
+    saveAll();
+    alert(`${role} (${name}) added successfully!`);
+  }
+
+  // Mark Entry (IN) or Exit (OUT) with Exact Timestamp
+  function markPunch(role, type) {
+    const selectEl = document.getElementById(role === "Teacher" ? "teacherSelect" : "studentSelect");
+    const personId = selectEl.value;
+    const list = role === "Teacher" ? teachers : students;
+    const person = list.find(p => p.id === personId);
+    if (!person) return;
+
+    const now = new Date();
+    const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const dateStr = now.toLocaleDateString();
+
+    // Find if person already has an open 'IN' log today
+    const openLog = logs.find(l => l.id === person.id && l.role === role && l.date === dateStr && !l.outTime);
+
+    const msgEl = document.getElementById(role === "Teacher" ? "teacherMsg" : "studentMsg");
+
+    if (type === "IN") {
+      if (openLog) {
+        msgEl.style.color = "#d97706";
+        msgEl.textContent = `${person.name} is already Inside Campus (Entered at ${openLog.inTime}).`;
+        return;
+      }
+      logs.unshift({
+        date: dateStr,
+        role,
+        id: person.id,
+        name: person.name,
+        dept: person.dept,
+        inTime: timeStr,
+        outTime: null
+      });
+      msgEl.style.color = "#16a34a";
+      msgEl.textContent = `Entry recorded for ${person.name} at ${timeStr}`;
+    } else {
+      if (!openLog) {
+        msgEl.style.color = "#dc2626";
+        msgEl.textContent = `No active Entry found for ${person.name}. Please mark Entry (In) first!`;
+        return;
+      }
+      openLog.outTime = timeStr;
+      msgEl.style.color = "#2563eb";
+      msgEl.textContent = `Exit recorded for ${person.name} at ${timeStr}`;
+    }
+
+    saveAll();
+  }
+
+  function refreshUI() {
+    // Populate dropdowns
+    document.getElementById("teacherSelect").innerHTML = teachers
+      .map(t => `<option value="${t.id}">${t.id} - ${t.name} (${t.dept})</option>`).join("");
+
+    document.getElementById("studentSelect").innerHTML = students
+      .map(s => `<option value="${s.id}">${s.id} - ${s.name} (${s.dept})</option>`).join("");
+
+    // Update top counters
+    const today = new Date().toLocaleDateString();
+    const activeTeachers = logs.filter(l => l.role === "Teacher" && l.date === today && !l.outTime).length;
+    const activeStudents = logs.filter(l => l.role === "Student" && l.date === today && !l.outTime).length;
+
+    document.getElementById("statTotalTeachers").textContent = teachers.length;
+    document.getElementById("statActiveTeachers").textContent = activeTeachers;
+    document.getElementById("statTotalStudents").textContent = students.length;
+    document.getElementById("statActiveStudents").textContent = activeStudents;
+
+    // Render Live Table
+    const tbody = document.getElementById("liveLogBody");
+    if (logs.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:#64748b;">No entry/exit activity recorded yet. Go to Teacher Punch or Student Entry tab to test!</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = logs.map(l => `
+      <tr>
+        <td><strong>${l.role}</strong></td>
+        <td>${l.id}</td>
+        <td>${l.name}</td>
+        <td>${l.dept}</td>
+        <td>${l.inTime}</td>
+        <td>${l.outTime ? l.outTime : "-"}</td>
+        <td>
+          <span class="badge ${l.outTime ? 'out' : 'in'}">
+            ${l.outTime ? 'Checked Out' : 'Inside Campus'}
+          </span>
+        </td>
+      </tr>
+    `).join("");
+  }
+
+  function exportLogsCSV() {
+    if (logs.length === 0) return alert("No logs to download!");
+    let csv = "Date,Role,ID,Name,Department,Entry Time,Exit Time,Status\n";
+    logs.forEach(l => {
+      csv += `${l.date},${l.role},${l.id},${l.name},${l.dept},${l.inTime},${l.outTime || "Still Inside"},${l.outTime ? "Checked Out" : "Inside Campus"}\n`;
+    });
+    const blob = new Blob([csv], { type: "text/csv" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "college_entry_exit_logs.csv";
+    a.click();
+  }
+
+  refreshUI();
+</script>
+</body>
+</html>
